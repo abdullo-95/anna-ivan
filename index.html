@@ -1,0 +1,967 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Александр и Анна — 24 августа 2027</title>
+
+  <!-- Google Fonts: Cormorant Garamond (editorial serif) & Montserrat (clean sans) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;1,400&family=Montserrat:wght@300;400;500;600&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            milk: '#FAF8F5',
+            cream: '#F2EDE4',
+            graphite: '#2C2A29',
+            accent: '#8C7B65',
+            accentDark: '#6E5F4C',
+            muted: '#7A7269',
+          },
+          fontFamily: {
+            serif: ['"Cormorant Garamond"', 'Georgia', 'serif'],
+            sans: ['"Montserrat"', 'sans-serif'],
+          },
+        },
+      },
+    };
+  </script>
+
+  <!-- Tone.js для мягкой генеративной фоновой музыки без внешних ссылок -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.min.js"></script>
+
+  <style>
+    html {
+      scroll-behavior: smooth;
+      background-color: #FAF8F5;
+      color: #2C2A29;
+    }
+
+    body {
+      font-family: 'Montserrat', sans-serif;
+      background-color: #FAF8F5;
+      color: #2C2A29;
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Тонкая текстура бумаги/editorial */
+    .paper-texture {
+      background-image: radial-gradient(rgba(140, 123, 101, 0.06) 1px, transparent 0);
+      background-size: 28px 28px;
+    }
+
+    /* Плавное появление элементов при скролле */
+    .reveal {
+      opacity: 0;
+      transform: translateY(28px);
+      transition: opacity 0.9s cubic-bezier(0.22, 1, 0.36, 1), transform 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .reveal.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* Анимация эквалайзера для кнопки музыки */
+    .eq-bar {
+      width: 2px;
+      height: 10px;
+      background-color: currentColor;
+      border-radius: 9999px;
+      transition: height 0.2s ease;
+    }
+
+    .music-playing .eq-bar:nth-child(1) {
+      animation: eq 0.9s ease-in-out infinite;
+    }
+    .music-playing .eq-bar:nth-child(2) {
+      animation: eq 0.6s ease-in-out infinite 0.15s;
+    }
+    .music-playing .eq-bar:nth-child(3) {
+      animation: eq 0.8s ease-in-out infinite 0.3s;
+    }
+
+    @keyframes eq {
+      0%, 100% { height: 4px; }
+      50% { height: 14px; }
+    }
+
+    /* Деликатные кастомные радио-кнопки и чекбоксы */
+    .custom-radio:checked + label {
+      background-color: #2C2A29;
+      color: #FAF8F5;
+      border-color: #2C2A29;
+    }
+
+    .custom-check:checked + label {
+      background-color: #8C7B65;
+      color: #FAF8F5;
+      border-color: #8C7B65;
+    }
+
+    /* Тонкая линия таймлайна */
+    .timeline-line {
+      position: absolute;
+      left: 19px;
+      top: 0;
+      bottom: 0;
+      width: 1px;
+      background: linear-gradient(to bottom, transparent, rgba(140, 123, 101, 0.45) 10%, rgba(140, 123, 101, 0.45) 90%, transparent);
+    }
+    @media (min-width: 768px) {
+      .timeline-line {
+        left: 50%;
+        transform: translateX(-50%);
+      }
+    }
+
+    /* Анимация скролл-стрелки */
+    @keyframes floatDown {
+      0%, 100% { transform: translateY(0); opacity: 0.55; }
+      50% { transform: translateY(7px); opacity: 1; }
+    }
+    .scroll-hint {
+      animation: floatDown 2.2s ease-in-out infinite;
+    }
+
+    /* Плавный зум активного кружка дресс-кода */
+    .swatch-btn {
+      transition: transform 0.3s ease, box-shadow 0.3s ease;
+    }
+    .swatch-btn:hover,
+    .swatch-btn.active {
+      transform: translateY(-4px) scale(1.06);
+      box-shadow: 0 12px 24px -8px rgba(44, 42, 41, 0.25);
+    }
+  </style>
+</head>
+<body class="bg-milk text-graphite selection:bg-accent/20 selection:text-graphite">
+
+  <!-- Плавающая кнопка включения/выключения фоновой музыки -->
+  <button
+    id="musicToggle"
+    type="button"
+    aria-label="Включить или выключить фоновую музыку"
+    class="fixed top-5 right-5 z-50 flex items-center gap-2.5 rounded-full border border-accent/30 bg-milk/85 px-4 py-2.5 text-xs uppercase tracking-[0.2em] text-graphite shadow-sm backdrop-blur-md transition hover:border-accent hover:bg-white"
+  >
+    <span class="flex h-4 items-end gap-[3px]" aria-hidden="true">
+      <span class="eq-bar h-[5px]"></span>
+      <span class="eq-bar h-[9px]"></span>
+      <span class="eq-bar h-[6px]"></span>
+    </span>
+    <span id="musicLabel">Музыка</span>
+  </button>
+
+  <!-- 1. HERO-ЭКРАН -->
+  <header class="paper-texture relative flex min-h-screen w-full flex-col items-center justify-center overflow-hidden px-6 py-20 text-center">
+    <!-- Мягкий декоративный овал -->
+    <div class="pointer-events-none absolute inset-0 flex items-center justify-center">
+      <div class="h-[82vh] w-[88vw] max-w-3xl rounded-full border border-accent/20"></div>
+    </div>
+
+    <div class="relative z-10 mx-auto max-w-2xl">
+      <p class="mb-6 text-[11px] font-medium uppercase tracking-[0.35em] text-accent">
+        Свадебное приглашение
+      </p>
+
+      <h1 class="font-serif text-6xl font-light leading-[0.95] tracking-tight text-graphite sm:text-7xl md:text-8xl">
+        Александр
+        <span class="my-2 block font-serif text-3xl italic font-normal text-accent sm:text-4xl md:my-3">
+          и
+        </span>
+        Анна
+      </h1>
+
+      <div class="mx-auto my-8 h-px w-16 bg-accent/50"></div>
+
+      <p class="font-serif text-2xl tracking-[0.18em] text-graphite/90 sm:text-3xl">
+        24 . 08 . 2027
+      </p>
+
+      <p class="mt-3 text-xs uppercase tracking-[0.28em] text-muted">
+        Загородный отель «Villa Blanca» · Москва
+      </p>
+    </div>
+
+    <!-- Кнопка скролла вниз -->
+    <a
+      href="#welcome"
+      aria-label="Листать вниз"
+      class="scroll-hint absolute bottom-8 left-1/2 -translate-x-1/2 flex flex-col items-center gap-2 text-accent"
+    >
+      <span class="text-[10px] uppercase tracking-[0.3em]">Листайте</span>
+      <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.2" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+      </svg>
+    </a>
+  </header>
+
+  <main>
+    <!-- 2. ПРИВЕТСТВИЕ И ИМЕННОЕ ОБРАЩЕНИЕ -->
+    <section id="welcome" class="px-6 py-24 md:py-32">
+      <div class="reveal mx-auto max-w-2xl text-center">
+        <p class="mb-4 text-[11px] font-medium uppercase tracking-[0.3em] text-accent">
+          С любовью и теплом
+        </p>
+
+        <!-- Имя подставляется из URL-параметра ?name=Иван+и+Мария -->
+        <h2 id="guestGreeting" class="font-serif text-4xl font-light leading-tight text-graphite sm:text-5xl">
+          Дорогие родные и друзья!
+        </h2>
+
+        <p class="mx-auto mt-8 max-w-lg text-sm leading-8 text-muted sm:text-[15px]">
+          Мы с трепетом и радостью готовимся к дню, который станет началом нашей новой семейной главы.
+          В этот особенный вечер нам очень важно разделить счастье именно с вами.
+        </p>
+
+        <!-- Кнопка добавления в календарь (.ics) -->
+        <div class="mt-10">
+          <button
+            id="addToCalendarBtn"
+            type="button"
+            class="inline-flex items-center gap-3 rounded-full border border-graphite bg-transparent px-8 py-3.5 text-xs font-medium uppercase tracking-[0.2em] text-graphite transition hover:bg-graphite hover:text-milk active:scale-[0.98]"
+          >
+            <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+            </svg>
+            Добавить в календарь
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. ТАЙМЕР ОБРАТНОГО ОТСЧЁТА -->
+    <section class="border-y border-accent/20 bg-cream/60 px-6 py-20">
+      <div class="reveal mx-auto max-w-3xl text-center">
+        <p class="mb-8 text-[11px] font-medium uppercase tracking-[0.32em] text-accent">
+          До нашей встречи осталось
+        </p>
+
+        <div id="countdown" class="grid grid-cols-4 gap-3 sm:gap-8">
+          <div class="flex flex-col items-center">
+            <span id="days" class="font-serif text-4xl font-light text-graphite sm:text-6xl md:text-7xl">00</span>
+            <span class="mt-2 text-[10px] uppercase tracking-[0.22em] text-muted sm:text-xs">Дней</span>
+          </div>
+          <div class="flex flex-col items-center">
+            <span id="hours" class="font-serif text-4xl font-light text-graphite sm:text-6xl md:text-7xl">00</span>
+            <span class="mt-2 text-[10px] uppercase tracking-[0.22em] text-muted sm:text-xs">Часов</span>
+          </div>
+          <div class="flex flex-col items-center">
+            <span id="minutes" class="font-serif text-4xl font-light text-graphite sm:text-6xl md:text-7xl">00</span>
+            <span class="mt-2 text-[10px] uppercase tracking-[0.22em] text-muted sm:text-xs">Минут</span>
+          </div>
+          <div class="flex flex-col items-center">
+            <span id="seconds" class="font-serif text-4xl font-light text-accent sm:text-6xl md:text-7xl">00</span>
+            <span class="mt-2 text-[10px] uppercase tracking-[0.22em] text-muted sm:text-xs">Секунд</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. ПРОГРАММА ДНЯ -->
+    <section id="program" class="px-6 py-24 md:py-32">
+      <div class="mx-auto max-w-3xl">
+        <div class="reveal mb-16 text-center">
+          <p class="mb-3 text-[11px] font-medium uppercase tracking-[0.32em] text-accent">Тайминг</p>
+          <h2 class="font-serif text-4xl font-light text-graphite sm:text-5xl">Программа дня</h2>
+        </div>
+
+        <div class="relative">
+          <div class="timeline-line" aria-hidden="true"></div>
+
+          <!-- 15:00 -->
+          <div class="reveal relative mb-12 flex items-start md:mb-16 md:justify-between">
+            <div class="hidden w-[44%] text-right md:block">
+              <p class="font-serif text-3xl font-light text-accent">15:00</p>
+              <h3 class="mt-1 font-serif text-2xl text-graphite">Сбор гостей</h3>
+              <p class="mt-2 text-xs leading-6 text-muted">
+                Лёгкий фуршет, игристое и тёплая встреча под живую музыку в саду усадьбы.
+              </p>
+            </div>
+            <div class="relative z-10 mt-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-accent/50 bg-milk text-accent md:mx-auto">
+              <span class="h-2 w-2 rounded-full bg-accent"></span>
+            </div>
+            <div class="ml-6 w-full md:hidden">
+              <p class="font-serif text-2xl font-light text-accent">15:00</p>
+              <h3 class="font-serif text-2xl text-graphite">Сбор гостей</h3>
+              <p class="mt-1 text-xs leading-6 text-muted">
+                Лёгкий фуршет, игристое и тёплая встреча под живую музыку в саду усадьбы.
+              </p>
+            </div>
+            <div class="hidden w-[44%] md:block"></div>
+          </div>
+
+          <!-- 16:00 -->
+          <div class="reveal relative mb-12 flex items-start md:mb-16 md:justify-between">
+            <div class="hidden w-[44%] md:block"></div>
+            <div class="relative z-10 mt-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-accent/50 bg-milk text-accent md:mx-auto">
+              <span class="h-2 w-2 rounded-full bg-accent"></span>
+            </div>
+            <div class="ml-6 w-full md:ml-0 md:w-[44%]">
+              <p class="font-serif text-2xl font-light text-accent md:text-3xl">16:00</p>
+              <h3 class="mt-1 font-serif text-2xl text-graphite">Церемония</h3>
+              <p class="mt-2 text-xs leading-6 text-muted">
+                Трогательный момент под открытым небом — обмен клятвами и кольцами.
+              </p>
+            </div>
+          </div>
+
+          <!-- 17:00 -->
+          <div class="reveal relative mb-12 flex items-start md:mb-16 md:justify-between">
+            <div class="hidden w-[44%] text-right md:block">
+              <p class="font-serif text-3xl font-light text-accent">17:00</p>
+              <h3 class="mt-1 font-serif text-2xl text-graphite">Праздничный ужин</h3>
+              <p class="mt-2 text-xs leading-6 text-muted">
+                Изысканное меню, тёплые тосты, танцы и время для самых искренних эмоций.
+              </p>
+            </div>
+            <div class="relative z-10 mt-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-accent/50 bg-milk text-accent md:mx-auto">
+              <span class="h-2 w-2 rounded-full bg-accent"></span>
+            </div>
+            <div class="ml-6 w-full md:hidden">
+              <p class="font-serif text-2xl font-light text-accent">17:00</p>
+              <h3 class="font-serif text-2xl text-graphite">Праздничный ужин</h3>
+              <p class="mt-1 text-xs leading-6 text-muted">
+                Изысканное меню, тёплые тосты, танцы и время для самых искренних эмоций.
+              </p>
+            </div>
+            <div class="hidden w-[44%] md:block"></div>
+          </div>
+
+          <!-- 22:00 -->
+          <div class="reveal relative flex items-start md:justify-between">
+            <div class="hidden w-[44%] md:block"></div>
+            <div class="relative z-10 mt-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-accent/50 bg-milk text-accent md:mx-auto">
+              <span class="h-2 w-2 rounded-full bg-accent"></span>
+            </div>
+            <div class="ml-6 w-full md:ml-0 md:w-[44%]">
+              <p class="font-serif text-2xl font-light text-accent md:text-3xl">22:00</p>
+              <h3 class="mt-1 font-serif text-2xl text-graphite">Торт и финал</h3>
+              <p class="mt-2 text-xs leading-6 text-muted">
+                Свадебный торт, бенгальские огни и красивое завершение нашего вечера.
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. ЛОКАЦИЯ -->
+    <section id="location" class="bg-cream/55 px-6 py-24 md:py-32">
+      <div class="mx-auto max-w-4xl">
+        <div class="reveal mb-14 text-center">
+          <p class="mb-3 text-[11px] font-medium uppercase tracking-[0.32em] text-accent">Место проведения</p>
+          <h2 class="font-serif text-4xl font-light text-graphite sm:text-5xl">Локация</h2>
+        </div>
+
+        <div class="reveal overflow-hidden rounded-3xl border border-accent/20 bg-milk shadow-sm">
+          <div class="grid md:grid-cols-2">
+            <!-- Стилизованная карта / iframe -->
+            <div class="relative min-h-[280px] bg-cream">
+              <iframe
+                title="Карта загородного отеля Villa Blanca"
+                src="https://www.openstreetmap.org/export/embed.html?bbox=37.45%2C55.68%2C37.72%2C55.82&amp;layer=mapnik&amp;marker=55.751244%2C37.618423"
+                class="h-full w-full grayscale contrast-[0.95] opacity-90"
+                style="border:0; min-height: 280px;"
+                loading="lazy"
+              ></iframe>
+            </div>
+
+            <!-- Карточка адреса и кнопок маршрута -->
+            <div class="flex flex-col justify-center p-8 sm:p-10">
+              <p class="text-[11px] uppercase tracking-[0.26em] text-accent">Загородный отель</p>
+              <h3 class="mt-2 font-serif text-3xl font-light text-graphite">«Villa Blanca»</h3>
+              <p class="mt-4 text-sm leading-7 text-muted">
+                Московская область, Новорижское шоссе, 18 км от МКАД, ул. Лесная, 14.
+                Для гостей предусмотрена бесплатная охраняемая парковка.
+              </p>
+
+              <div class="mt-8 flex flex-col gap-3">
+                <a
+                  href="https://yandex.ru/maps/?text=Villa+Blanca+Москва"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="inline-flex items-center justify-center rounded-full bg-graphite px-6 py-3 text-xs font-medium uppercase tracking-[0.18em] text-milk transition hover:bg-accentDark"
+                >
+                  Открыть в Яндекс.Картах
+                </a>
+                <a
+                  href="https://www.google.com/maps/search/?api=1&query=Villa+Blanca+Moscow"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="inline-flex items-center justify-center rounded-full border border-accent/40 px-6 py-3 text-xs font-medium uppercase tracking-[0.18em] text-graphite transition hover:border-graphite hover:bg-cream/60"
+                >
+                  Открыть в Google Maps
+                </a>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 6. ДРЕСС-КОД -->
+    <section id="dresscode" class="px-6 py-24 md:py-32">
+      <div class="reveal mx-auto max-w-2xl text-center">
+        <p class="mb-3 text-[11px] font-medium uppercase tracking-[0.32em] text-accent">Палитра вечера</p>
+        <h2 class="font-serif text-4xl font-light text-graphite sm:text-5xl">Дресс-код</h2>
+
+        <p class="mx-auto mt-6 max-w-lg text-sm leading-7 text-muted">
+          Нам будет очень приятно, если вы поддержите нежную и сдержанную цветовую гамму нашей свадьбы.
+          Нажмите на оттенок, чтобы увидеть подсказку:
+        </p>
+
+        <!-- Интерактивные кружки палитры -->
+        <div class="mt-10 flex flex-wrap items-center justify-center gap-5 sm:gap-7">
+          <button
+            type="button"
+            data-color-name="Молочный"
+            data-color-note="Воздушные платья, светлые рубашки и льняные костюмы."
+            class="swatch-btn active flex flex-col items-center gap-2 focus:outline-none"
+          >
+            <span class="h-14 w-14 rounded-full border border-graphite/15 bg-[#F5F1E8] sm:h-16 sm:w-16"></span>
+            <span class="text-[11px] tracking-wider text-muted">Молочный</span>
+          </button>
+
+          <button
+            type="button"
+            data-color-name="Пудровый"
+            data-color-note="Нежные пастельные акценты, шёлк и струящиеся ткани."
+            class="swatch-btn flex flex-col items-center gap-2 focus:outline-none"
+          >
+            <span class="h-14 w-14 rounded-full border border-graphite/10 bg-[#E6D1CE] sm:h-16 sm:w-16"></span>
+            <span class="text-[11px] tracking-wider text-muted">Пудровый</span>
+          </button>
+
+          <button
+            type="button"
+            data-color-name="Бежевый"
+            data-color-note="Классический песочный, оттенки шампанского и тёплой карамели."
+            class="swatch-btn flex flex-col items-center gap-2 focus:outline-none"
+          >
+            <span class="h-14 w-14 rounded-full border border-graphite/10 bg-[#D2C1AE] sm:h-16 sm:w-16"></span>
+            <span class="text-[11px] tracking-wider text-muted">Бежевый</span>
+          </button>
+
+          <button
+            type="button"
+            data-color-name="Оливковый"
+            data-color-note="Приглушённые природные оттенки шалфея и оливы."
+            class="swatch-btn flex flex-col items-center gap-2 focus:outline-none"
+          >
+            <span class="h-14 w-14 rounded-full border border-graphite/10 bg-[#7E826B] sm:h-16 sm:w-16"></span>
+            <span class="text-[11px] tracking-wider text-muted">Оливковый</span>
+          </button>
+
+          <button
+            type="button"
+            data-color-name="Графитовый"
+            data-color-note="Элегантные тёмные костюмы и вечерние образы для мужчин и дам."
+            class="swatch-btn flex flex-col items-center gap-2 focus:outline-none"
+          >
+            <span class="h-14 w-14 rounded-full border border-graphite/10 bg-[#2C2A29] sm:h-16 sm:w-16"></span>
+            <span class="text-[11px] tracking-wider text-muted">Графитовый</span>
+          </button>
+        </div>
+
+        <div class="mx-auto mt-8 min-h-[64px] max-w-md rounded-2xl border border-accent/20 bg-cream/50 px-6 py-4">
+          <p id="swatchTitle" class="font-serif text-xl text-graphite">Молочный</p>
+          <p id="swatchDesc" class="mt-1 text-xs leading-5 text-muted">
+            Воздушные платья, светлые рубашки и льняные костюмы.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 7. ПОЖЕЛАНИЯ И ПОДАРКИ -->
+    <section id="wishes" class="border-y border-accent/20 bg-cream/40 px-6 py-20 md:py-24">
+      <div class="reveal mx-auto max-w-xl text-center">
+        <p class="mb-3 text-[11px] font-medium uppercase tracking-[0.32em] text-accent">Детали</p>
+        <h2 class="font-serif text-4xl font-light text-graphite sm:text-5xl">Пожелания</h2>
+
+        <p class="mt-6 text-sm leading-8 text-muted">
+          Ваши улыбки и присутствие — самый главный подарок для нас. Если вы захотите порадовать нас дополнительно,
+          мы будем благодарны за вклад в наш семейный бюджет в конверте.
+        </p>
+        <p class="mt-4 text-sm leading-8 text-muted">
+          А вместо букетов, которые быстро завянут, мы будем очень рады бутылочке вашего любимого вина с пожеланием
+          на нашу первую годовщину.
+        </p>
+
+        <div class="mt-9">
+          <a
+            href="https://t.me/"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="inline-flex items-center gap-2.5 rounded-full border border-accent/50 bg-milk px-7 py-3 text-xs font-medium uppercase tracking-[0.2em] text-graphite transition hover:border-graphite hover:bg-graphite hover:text-milk"
+          >
+            <svg class="h-4 w-4" fill="currentColor" viewBox="0 0 24 24">
+              <path d="M9.993 15.674l-.396 5.58c.567 0 .812-.244 1.107-.537l2.658-2.54 5.508 4.035c1.01.557 1.728.264 1.999-.932l3.623-16.98c.322-1.498-.54-2.084-1.525-1.717L1.84 9.754c-1.443.56-1.422 1.364-.246 1.728l5.402 1.686L19.546 5.25c.59-.392 1.126-.175.685.217" />
+            </svg>
+            Telegram-чат гостей
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <!-- 8. АНКЕТА ГОСТЯ (RSVP) -->
+    <section id="rsvp" class="px-6 py-24 md:py-32">
+      <div class="reveal mx-auto max-w-xl">
+        <div class="mb-12 text-center">
+          <p class="mb-3 text-[11px] font-medium uppercase tracking-[0.32em] text-accent">RSVP</p>
+          <h2 class="font-serif text-4xl font-light text-graphite sm:text-5xl">Подтвердите присутствие</h2>
+          <p class="mt-4 text-xs uppercase tracking-[0.2em] text-muted">
+            Пожалуйста, ответьте до 1 августа 2027 года
+          </p>
+        </div>
+
+        <form id="rsvpForm" class="space-y-8 rounded-3xl border border-accent/20 bg-white/80 p-7 shadow-sm backdrop-blur sm:p-10">
+          <!-- Имя и фамилия -->
+          <div>
+            <label for="guestName" class="mb-2 block text-[11px] font-medium uppercase tracking-[0.2em] text-muted">
+              Имя и фамилия *
+            </label>
+            <input
+              id="guestName"
+              name="guestName"
+              type="text"
+              required
+              placeholder="Например: Иван Иванов"
+              class="w-full rounded-xl border border-accent/30 bg-milk px-4 py-3.5 text-sm text-graphite placeholder:text-muted/50 focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
+            />
+          </div>
+
+          <!-- Присутствие -->
+          <div>
+            <p class="mb-3 text-[11px] font-medium uppercase tracking-[0.2em] text-muted">
+              Сможете ли вы прийти? *
+            </p>
+            <div class="grid gap-2.5 sm:grid-cols-3">
+              <div>
+                <input class="custom-radio sr-only" type="radio" id="attYes" name="attendance" value="С радостью приду" checked />
+                <label for="attYes" class="block cursor-pointer rounded-xl border border-accent/30 bg-milk px-3 py-3 text-center text-xs transition hover:border-accent">
+                  С радостью приду
+                </label>
+              </div>
+              <div>
+                <input class="custom-radio sr-only" type="radio" id="attPair" name="attendance" value="Буду с парой" />
+                <label for="attPair" class="block cursor-pointer rounded-xl border border-accent/30 bg-milk px-3 py-3 text-center text-xs transition hover:border-accent">
+                  Буду с парой
+                </label>
+              </div>
+              <div>
+                <input class="custom-radio sr-only" type="radio" id="attNo" name="attendance" value="К сожалению, не смогу" />
+                <label for="attNo" class="block cursor-pointer rounded-xl border border-accent/30 bg-milk px-3 py-3 text-center text-xs transition hover:border-accent">
+                  Не смогу
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <!-- Напитки -->
+          <div>
+            <p class="mb-3 text-[11px] font-medium uppercase tracking-[0.2em] text-muted">
+              Предпочтения по напиткам
+            </p>
+            <div class="flex flex-wrap gap-2.5">
+              <div>
+                <input class="custom-check sr-only" type="checkbox" id="dChamp" name="drinks" value="Шампанское" />
+                <label for="dChamp" class="inline-block cursor-pointer rounded-full border border-accent/30 bg-milk px-4 py-2 text-xs transition hover:border-accent">
+                  Шампанское
+                </label>
+              </div>
+              <div>
+                <input class="custom-check sr-only" type="checkbox" id="dWhite" name="drinks" value="Белое вино" />
+                <label for="dWhite" class="inline-block cursor-pointer rounded-full border border-accent/30 bg-milk px-4 py-2 text-xs transition hover:border-accent">
+                  Белое вино
+                </label>
+              </div>
+              <div>
+                <input class="custom-check sr-only" type="checkbox" id="dRed" name="drinks" value="Красное вино" />
+                <label for="dRed" class="inline-block cursor-pointer rounded-full border border-accent/30 bg-milk px-4 py-2 text-xs transition hover:border-accent">
+                  Красное вино
+                </label>
+              </div>
+              <div>
+                <input class="custom-check sr-only" type="checkbox" id="dStrong" name="drinks" value="Крепкие напитки" />
+                <label for="dStrong" class="inline-block cursor-pointer rounded-full border border-accent/30 bg-milk px-4 py-2 text-xs transition hover:border-accent">
+                  Крепкие напитки
+                </label>
+              </div>
+              <div>
+                <input class="custom-check sr-only" type="checkbox" id="dSoft" name="drinks" value="Безалкогольные" />
+                <label for="dSoft" class="inline-block cursor-pointer rounded-full border border-accent/30 bg-milk px-4 py-2 text-xs transition hover:border-accent">
+                  Безалкогольные
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <!-- Комментарий -->
+          <div>
+            <label for="guestComment" class="mb-2 block text-[11px] font-medium uppercase tracking-[0.2em] text-muted">
+              Комментарий или аллергии
+            </label>
+            <textarea
+              id="guestComment"
+              name="guestComment"
+              rows="3"
+              placeholder="Напишите, если есть особенности питания, имя пары или пожелание..."
+              class="w-full rounded-xl border border-accent/30 bg-milk px-4 py-3 text-sm text-graphite placeholder:text-muted/50 focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
+            ></textarea>
+          </div>
+
+          <button
+            id="submitBtn"
+            type="submit"
+            class="w-full rounded-full bg-graphite px-8 py-4 text-xs font-medium uppercase tracking-[0.24em] text-milk transition hover:bg-accentDark active:scale-[0.99] disabled:opacity-60"
+          >
+            Подтвердить присутствие
+          </button>
+        </form>
+      </div>
+    </section>
+  </main>
+
+  <!-- ФУТЕР -->
+  <footer class="border-t border-accent/20 bg-cream/50 px-6 py-16 text-center">
+    <p class="font-serif text-3xl font-light text-graphite">Александр &amp; Анна</p>
+    <p class="mt-2 text-xs uppercase tracking-[0.3em] text-accent">24 . 08 . 2027</p>
+    <p class="mt-8 text-[11px] text-muted/80">Сделано с любовью · Демо-версия пригласительного</p>
+  </footer>
+
+  <!-- Модальное окно уведомления (замена alert()) -->
+  <div
+    id="modalOverlay"
+    class="fixed inset-0 z-50 hidden items-center justify-center bg-graphite/50 px-4 backdrop-blur-sm"
+    role="dialog"
+    aria-modal="true"
+  >
+    <div class="w-full max-w-md rounded-3xl border border-accent/25 bg-milk p-7 text-center shadow-2xl sm:p-9">
+      <div id="modalIcon" class="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-accent/15 text-accent">
+        <svg class="h-6 w-6" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+        </svg>
+      </div>
+      <h3 id="modalTitle" class="font-serif text-3xl font-light text-graphite">Спасибо за ответ!</h3>
+      <p id="modalText" class="mt-3 text-sm leading-6 text-muted">
+        Ваша анкета успешно отправлена. Мы с нетерпением ждём встречи!
+      </p>
+      <!-- Блок предпросмотра сообщения для Telegram в демо-режиме -->
+      <pre
+        id="modalPreview"
+        class="mt-4 hidden max-h-48 overflow-y-auto whitespace-pre-wrap rounded-xl border border-accent/20 bg-cream/70 p-4 text-left font-sans text-xs leading-5 text-graphite"
+      ></pre>
+      <button
+        id="modalClose"
+        type="button"
+        class="mt-7 w-full rounded-full bg-graphite px-6 py-3 text-xs font-medium uppercase tracking-[0.2em] text-milk transition hover:bg-accentDark"
+      >
+        Закрыть
+      </button>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // НАСТРОЙКИ TELEGRAM-БОТА (заполните для реальной отправки заявок)
+    // =========================================================================
+    const TELEGRAM_BOT_TOKEN = ''; // Например: '123456789:ABCdefGHIjklMNOpqrsTUVwxyz'
+    const TELEGRAM_CHAT_ID = '';   // Например: '123456789' или '-1001234567890'
+
+    // Дата свадьбы (локальное время)
+    const WEDDING_DATE = new Date('2027-08-24T15:00:00');
+
+    // =========================================================================
+    // 1. ИМЕННОЕ ОБРАЩЕНИЕ ИЗ URL (?name=Иван+и+Мария)
+    // =========================================================================
+    (function initGreeting() {
+      const params = new URLSearchParams(window.location.search);
+      const rawName = params.get('name');
+      const greetingEl = document.getElementById('guestGreeting');
+      const nameInput = document.getElementById('guestName');
+
+      if (rawName && rawName.trim() !== '') {
+        const cleanName = rawName.trim();
+        greetingEl.textContent = `Дорогие ${cleanName}!`;
+        // Удобно предзаполняем поле имени в анкете
+        if (nameInput) nameInput.value = cleanName;
+      }
+    })();
+
+    // =========================================================================
+    // 2. ТАЙМЕР ОБРАТНОГО ОТСЧЁТА
+    // =========================================================================
+    (function initCountdown() {
+      const daysEl = document.getElementById('days');
+      const hoursEl = document.getElementById('hours');
+      const minutesEl = document.getElementById('minutes');
+      const secondsEl = document.getElementById('seconds');
+
+      function pad(n) {
+        return String(n).padStart(2, '0');
+      }
+
+      function updateTimer() {
+        const now = new Date().getTime();
+        const diff = WEDDING_DATE.getTime() - now;
+
+        if (diff <= 0) {
+          daysEl.textContent = '00';
+          hoursEl.textContent = '00';
+          minutesEl.textContent = '00';
+          secondsEl.textContent = '00';
+          return;
+        }
+
+        const days = Math.floor(diff / (1000 * 60 * 60 * 24));
+        const hours = Math.floor((diff / (1000 * 60 * 60)) % 24);
+        const minutes = Math.floor((diff / (1000 * 60)) % 60);
+        const seconds = Math.floor((diff / 1000) % 60);
+
+        daysEl.textContent = pad(days);
+        hoursEl.textContent = pad(hours);
+        minutesEl.textContent = pad(minutes);
+        secondsEl.textContent = pad(seconds);
+      }
+
+      updateTimer();
+      setInterval(updateTimer, 1000);
+    })();
+
+    // =========================================================================
+    // 3. ГЕНЕРАЦИЯ И СКАЧИВАНИЕ .ICS ФАЙЛА ДЛЯ КАЛЕНДАРЯ
+    // =========================================================================
+    document.getElementById('addToCalendarBtn').addEventListener('click', () => {
+      const icsContent = [
+        'BEGIN:VCALENDAR',
+        'VERSION:2.0',
+        'PRODID:-//Wedding Invitation//Alexander and Anna//RU',
+        'CALSCALE:GREGORIAN',
+        'BEGIN:VEVENT',
+        'UID:wedding-alexander-anna-2027@example.com',
+        'DTSTAMP:20261224T120000Z',
+        'DTSTART:20270824T120000Z', // 15:00 MSK
+        'DTEND:20270824T200000Z',   // 23:00 MSK
+        'SUMMARY:Свадьба Александра и Анны',
+        'DESCRIPTION:Ждём вас на нашем празднике! Сбор гостей в 15:00.',
+        'LOCATION:Загородный отель «Villa Blanca», Москва',
+        'END:VEVENT',
+        'END:VCALENDAR'
+      ].join('\r\n');
+
+      const blob = new Blob([icsContent], { type: 'text/calendar;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'svadba-aleksandr-i-anna.ics';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    });
+
+    // =========================================================================
+    // 4. ИНТЕРАКТИВНАЯ ПАЛИТРА ДРЕСС-КОДА
+    // =========================================================================
+    (function initDressCode() {
+      const buttons = document.querySelectorAll('.swatch-btn');
+      const titleEl = document.getElementById('swatchTitle');
+      const descEl = document.getElementById('swatchDesc');
+
+      buttons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          buttons.forEach((b) => b.classList.remove('active'));
+          btn.classList.add('active');
+          titleEl.textContent = btn.dataset.colorName;
+          descEl.textContent = btn.dataset.colorNote;
+        });
+      });
+    })();
+
+    // =========================================================================
+    // 5. ПЛАВНЫЕ АНИМАЦИИ ПРИ СКРОЛЛЕ (IntersectionObserver)
+    // =========================================================================
+    (function initScrollReveal() {
+      const elements = document.querySelectorAll('.reveal');
+      const observer = new IntersectionObserver(
+        (entries) => {
+          entries.forEach((entry) => {
+            if (entry.isIntersecting) {
+              entry.target.classList.add('visible');
+              observer.unobserve(entry.target);
+            }
+          });
+        },
+        { threshold: 0.14 }
+      );
+
+      elements.forEach((el) => observer.observe(el));
+    })();
+
+    // =========================================================================
+    // 6. МЯГКАЯ ФОНОВАЯ МУЗЫКА (Tone.js, без внешних аудиофайлов)
+    // =========================================================================
+    (function initMusic() {
+      const toggleBtn = document.getElementById('musicToggle');
+      const labelEl = document.getElementById('musicLabel');
+      let isPlaying = false;
+      let synth = null;
+      let loop = null;
+
+      async function startAmbient() {
+        await Tone.start();
+        if (!synth) {
+          const reverb = new Tone.Reverb({ decay: 4.5, wet: 0.65 }).toDestination();
+          synth = new Tone.PolySynth(Tone.Synth, {
+            oscillator: { type: 'sine' },
+            envelope: { attack: 1.4, decay: 0.8, sustain: 0.6, release: 2.5 },
+            volume: -18
+          }).connect(reverb);
+
+          const chords = [
+            ['C4', 'E4', 'G4', 'B4'],
+            ['A3', 'C4', 'E4', 'G4'],
+            ['F3', 'A3', 'C4', 'E4'],
+            ['G3', 'B3', 'D4', 'F4']
+          ];
+          let index = 0;
+
+          loop = new Tone.Loop((time) => {
+            synth.triggerAttackRelease(chords[index % chords.length], '2m', time);
+            index++;
+          }, '2m').start(0);
+
+          Tone.Transport.bpm.value = 60;
+        }
+        Tone.Transport.start();
+      }
+
+      toggleBtn.addEventListener('click', async () => {
+        try {
+          if (!isPlaying) {
+            await startAmbient();
+            isPlaying = true;
+            toggleBtn.classList.add('music-playing');
+            labelEl.textContent = 'Пауза';
+          } else {
+            Tone.Transport.pause();
+            isPlaying = false;
+            toggleBtn.classList.remove('music-playing');
+            labelEl.textContent = 'Музыка';
+          }
+        } catch (err) {
+          console.error('Ошибка аудио:', err);
+        }
+      });
+    })();
+
+    // =========================================================================
+    // 7. МОДАЛЬНОЕ ОКНО И ОТПРАВКА АНКЕТЫ В TELEGRAM
+    // =========================================================================
+    const modalOverlay = document.getElementById('modalOverlay');
+    const modalTitle = document.getElementById('modalTitle');
+    const modalText = document.getElementById('modalText');
+    const modalPreview = document.getElementById('modalPreview');
+    const modalClose = document.getElementById('modalClose');
+
+    function showModal(title, text, previewText = '') {
+      modalTitle.textContent = title;
+      modalText.textContent = text;
+      if (previewText) {
+        modalPreview.textContent = previewText;
+        modalPreview.classList.remove('hidden');
+      } else {
+        modalPreview.classList.add('hidden');
+      }
+      modalOverlay.classList.remove('hidden');
+      modalOverlay.classList.add('flex');
+    }
+
+    modalClose.addEventListener('click', () => {
+      modalOverlay.classList.add('hidden');
+      modalOverlay.classList.remove('flex');
+    });
+
+    modalOverlay.addEventListener('click', (e) => {
+      if (e.target === modalOverlay) {
+        modalOverlay.classList.add('hidden');
+        modalOverlay.classList.remove('flex');
+      }
+    });
+
+    document.getElementById('rsvpForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const submitBtn = document.getElementById('submitBtn');
+      const form = e.target;
+
+      const name = form.guestName.value.trim();
+      const attendance = form.attendance.value;
+      const drinks = Array.from(form.querySelectorAll('input[name="drinks"]:checked')).map((i) => i.value);
+      const comment = form.guestComment.value.trim();
+
+      if (!name) return;
+
+      const message = [
+        '💍 Новый ответ на свадьбу (Александр и Анна)',
+        `👤 Гость: ${name}`,
+        `✅ Присутствие: ${attendance}`,
+        `🥂 Напитки: ${drinks.length ? drinks.join(', ') : 'Не указано'}`,
+        `💬 Комментарий: ${comment || '—'}`
+      ].join('\n');
+
+      // Если токен или chat_id не заполнены — показываем красивый демо-предпросмотр
+      if (!TELEGRAM_BOT_TOKEN || !TELEGRAM_CHAT_ID) {
+        showModal(
+          'Анкета принята (демо-режим)',
+          'Укажите TELEGRAM_BOT_TOKEN и TELEGRAM_CHAT_ID в коде, чтобы получать ответы прямо в Telegram. Вот сообщение, которое было бы отправлено:',
+          message
+        );
+        form.reset();
+        return;
+      }
+
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Отправка...';
+
+      try {
+        const response = await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            chat_id: TELEGRAM_CHAT_ID,
+            text: message
+          })
+        });
+
+        if (!response.ok) {
+          throw new Error('Ошибка ответа Telegram API');
+        }
+
+        showModal(
+          'Спасибо за ответ!',
+          'Ваша анкета успешно отправлена молодожёнам. До встречи на празднике!'
+        );
+        form.reset();
+      } catch (err) {
+        console.error(err);
+        showModal(
+          'Не удалось отправить',
+          'Проверьте подключение к интернету или настройки Telegram-бота и попробуйте снова.',
+          message
+        );
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Подтвердить присутствие';
+      }
+    });
+  </script>
+</body>
+</html>
